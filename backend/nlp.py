@@ -5,14 +5,21 @@ Uses a curated skill bank + spaCy for general keyword extraction.
 """
 
 import re
-import spacy
 
 try:
-    _nlp = spacy.load("en_core_web_sm")
-except OSError:
-    # Fallback if the model hasn't been downloaded yet
-    # (run: python -m spacy download en_core_web_sm)
-    _nlp = spacy.blank("en")
+    import spacy
+    try:
+        _nlp = spacy.load("en_core_web_sm")
+    except OSError:
+        _nlp = spacy.blank("en")
+except ImportError:
+    _nlp = None
+
+_BASIC_STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+    "have", "has", "had", "not", "but", "you", "your", "our", "their", "into",
+    "about", "over", "under", "can", "will", "all", "any", "more", "than",
+}
 
 SKILL_BANK = {
     # Programming languages
@@ -91,10 +98,15 @@ def extract_skills(text):
 
 def extract_keywords(text, top_n=20):
     """General-purpose keyword extraction (nouns/lemmas by frequency)."""
-    doc = _nlp(text)
     freq = {}
-    for token in doc:
-        if token.is_alpha and not token.is_stop and len(token.text) > 2:
-            key = token.lemma_.lower()
-            freq[key] = freq.get(key, 0) + 1
+    if _nlp is not None:
+        doc = _nlp(text)
+        for token in doc:
+            if token.is_alpha and not token.is_stop and len(token.text) > 2:
+                key = token.lemma_.lower()
+                freq[key] = freq.get(key, 0) + 1
+    else:
+        for word in re.findall(r"[a-zA-Z]{3,}", text.lower()):
+            if word not in _BASIC_STOPWORDS:
+                freq[word] = freq.get(word, 0) + 1
     return sorted(freq, key=freq.get, reverse=True)[:top_n]

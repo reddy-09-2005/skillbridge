@@ -6,9 +6,10 @@ Run with: python app.py or gunicorn "app:create_app()"
 """
 
 import os
-from flask import Flask, send_from_directory, jsonify
+from flask import Flask, send_from_directory, jsonify, request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
+from werkzeug.exceptions import HTTPException
 
 from config import Config
 from api import api_bp
@@ -42,6 +43,17 @@ def create_app():
     # Register API blueprints
     app.register_blueprint(api_bp)
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
+
+    @app.errorhandler(Exception)
+    def handle_api_exception(exc):
+        if isinstance(exc, HTTPException):
+            if request.path.startswith("/api/"):
+                return jsonify({"error": exc.description}), exc.code
+            return exc
+        app.logger.exception(f"Unhandled error on {request.path}: {exc}")
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Internal server error"}), 500
+        return jsonify({"error": "Internal server error"}), 500
 
     # Health check endpoint for cloud platforms (Render, Railway, Kubernetes, Docker)
     @app.route("/health", methods=["GET"])

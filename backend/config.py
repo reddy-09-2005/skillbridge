@@ -12,7 +12,7 @@ class Config:
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10 MB
     ALLOWED_EXTENSIONS = {"pdf", "docx", "txt"}
 
-    EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+    EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "tfidf-skill-v1")
 
     LINKEDIN_SEARCH_URL = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
     JOB_SEARCH_LOCATION_DEFAULT = os.getenv("JOB_SEARCH_LOCATION_DEFAULT", "India")
@@ -24,10 +24,24 @@ class Config:
     else:
         CORS_ORIGINS = [orig.strip() for orig in _cors_env.split(",") if orig.strip()]
 
-    # Database configuration (support DATABASE_URL / MYSQL_URL / MYSQL_PUBLIC_URL or separate params)
-    database_url = os.getenv("DATABASE_URL") or os.getenv("MYSQL_URL") or os.getenv("MYSQL_PUBLIC_URL")
-    if database_url:
-        parsed = urlparse(database_url)
+    # Database configuration (supports PostgreSQL via DATABASE_URL / POSTGRES_URL or MySQL)
+    _raw_db_url = (
+        os.getenv("DATABASE_URL")
+        or os.getenv("POSTGRES_URL")
+        or os.getenv("POSTGRESQL_URL")
+        or os.getenv("MYSQL_URL")
+        or os.getenv("MYSQL_PUBLIC_URL")
+        or ""
+    ).strip()
+
+    if _raw_db_url.startswith("postgres://"):
+        _raw_db_url = "postgresql://" + _raw_db_url[len("postgres://"):]
+
+    DATABASE_URL = _raw_db_url
+    DB_BACKEND = "postgres" if _raw_db_url.startswith("postgresql://") else "mysql"
+
+    if DB_BACKEND == "mysql" and _raw_db_url:
+        parsed = urlparse(_raw_db_url)
         MYSQL_HOST = parsed.hostname or "localhost"
         MYSQL_PORT = parsed.port or 3306
         MYSQL_USER = parsed.username or "root"
@@ -42,7 +56,9 @@ class Config:
 
     # Static frontend serving
     SERVE_FRONTEND = os.getenv("SERVE_FRONTEND", "true").lower() in ("true", "1", "yes")
-    FRONTEND_DIR = os.getenv(
-        "FRONTEND_DIR",
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend"))
+    FRONTEND_DIR = os.path.abspath(
+        os.getenv(
+            "FRONTEND_DIR",
+            os.path.join(os.path.dirname(__file__), "..", "frontend")
+        )
     )

@@ -23,9 +23,6 @@ COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r /app/backend/requirements.txt
 
-# Pre-download spaCy NLP model to avoid cold-start download in container
-RUN python -m spacy download en_core_web_sm
-
 # Copy frontend and backend source code
 COPY frontend /app/frontend
 COPY backend /app/backend
